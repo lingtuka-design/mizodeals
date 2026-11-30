@@ -92,6 +92,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         /\b(?:god\s*idol|goddess\s*idol|religious\s*statue|spiritual\s*statue|brass\s*idol|polyresin\s*idol|deity\s*statue)\b/i.test(title)
       ) return false;
 
+      // Strictly exclude Sarees & Desi/Indian ethnic wear (low demand in Mizoram)
+      if (/\b(?:saree|sarees|sari|saris|kurta|kurtas|kurti|kurtis|salwar|churidar|churidaar|anarkali|lehenga|lahenga|ghagra|dupatta|patiala|sharara|gharara|dhoti|sherwani|bandhgala|nehru\s*jacket|ethnic\s*(?:wear|set|dress|dresses|motifs|top|kurta|suit|leather)|banarasi|kanjivaram|paithani|petticoat|blouse\s*piece|saree\s*pin|palazzo\s*set)\b/i.test(title)) {
+        return false;
+      }
+
       return true;
     });
 

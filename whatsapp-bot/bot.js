@@ -1188,6 +1188,11 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
         return false;
       }
 
+      // Strictly exclude Sarees & Desi/Indian ethnic wear (low demand in Mizoram)
+      if (/\b(?:saree|sarees|sari|saris|kurta|kurtas|kurti|kurtis|salwar|churidar|churidaar|anarkali|lehenga|lahenga|ghagra|dupatta|patiala|sharara|gharara|dhoti|sherwani|bandhgala|nehru\s*jacket|ethnic\s*(?:wear|set|dress|dresses|motifs|top|kurta|suit|leather)|banarasi|kanjivaram|paithani|petticoat|blouse\s*piece|saree\s*pin|palazzo\s*set)\b/i.test(d.title || '')) {
+        return false;
+      }
+
       const isGadget = d.category === 'gadgets' || d.category === 'electronics';
       if (isGadget) {
         // Gadgets sweet spot: 30% to 75% discount

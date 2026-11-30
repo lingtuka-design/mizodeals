@@ -201,6 +201,10 @@ function isBlockedProduct(title: string): boolean {
   ) {
     return true;
   }
+  // 7. Strictly block Sarees & Desi/Indian ethnic wear (low demand in Mizoram)
+  if (/\b(?:saree|sarees|sari|saris|kurta|kurtas|kurti|kurtis|salwar|churidar|churidaar|anarkali|lehenga|lahenga|ghagra|dupatta|patiala|sharara|gharara|dhoti|sherwani|bandhgala|nehru\s*jacket|ethnic\s*(?:wear|set|dress|dresses|motifs|top|kurta|suit|leather)|banarasi|kanjivaram|paithani|petticoat|blouse\s*piece|saree\s*pin|palazzo\s*set)\b/i.test(title)) {
+    return true;
+  }
   return false;
 }
 
