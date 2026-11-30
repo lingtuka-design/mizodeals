@@ -510,7 +510,7 @@ function ensureAutoPostScheduler() {
 // Background Auto-Scraper Scheduler: ensures Amazon, Myntra, and Meesho catalogs stay freshly updated 24/7
 let autoScraperInterval = null;
 let autoScraperSourceIndex = 0;
-const AUTO_SCRAPE_CYCLE_SOURCES = ['winterwear', 'amazon', 'myntra', 'winterwear', 'meesho', 'indiadesire', 'amazon', 'all'];
+const AUTO_SCRAPE_CYCLE_SOURCES = ['winterwear', 'nykaa', 'amazon', 'myntra', 'winterwear', 'meesho', 'indiadesire', 'amazon', 'all'];
 
 function ensureAutoScraperScheduler() {
   if (autoScraperInterval) return;
@@ -1337,33 +1337,34 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
         }
       }
 
-      // 2. High Value Christmas Fashion, Lifestyle & Home Essentials:
+      // 2. High Value Demand-Weighted Categories (Backed by Amazon Associates Mizo Demand Data):
       if (dMacro === 'home_kitchen') {
-        score += 35;
+        score += 70; // 650+ clicks across Home, Kitchen & Home Improvement
       }
       if (dMacro === 'beauty') {
-        score += 35;
+        score += 75; // Highest conversion (7.31%) & highest commission (6.40%)
       }
       if (dMacro === 'fashion_lifestyle') {
-        score += isChristmasSeason ? 85 : 30; // Boost Christmas shoes, sneakers, smart pants & apparel
+        score += isChristmasSeason ? 80 : 35; // Christmas shoes, sneakers, smart pants & clothing
       }
-      // Tech Gadgets (~35% target share: 2 out of every 6 posts):
+      // Tech Gadgets (~35% max share, deprioritize expensive low-converting tech):
       if (dMacro === 'tech_gadgets') {
-        score += techInLast6 < 2 ? 45 : 5;
+        score += techInLast6 < 2 ? 30 : 5;
+        if (d.dealPrice > 1500) score -= 25;
       }
 
-      // 1b. Price Sweet Spot Boost (Impulse Buy Optimization & Smartphone Exception):
-      // 95%+ of community purchases occur between ₹100 and ₹3,000.
+      // 1b. Price Sweet Spot Boost (Aligned with ₹454 avg ordered item & impulse conversion):
+      // Mizo shoppers convert highest between ₹199 and ₹799.
       if (isMobilePhone(d.title || '')) {
-        score += 50; // Flagship & 5G budget smartphone priority boost
-      } else if (d.dealPrice >= 199 && d.dealPrice <= 1499) {
-        score += 35; // Prime impulse sweet spot (instant UPI/GPay purchase)
-      } else if (d.dealPrice >= 100 && d.dealPrice <= 1999) {
-        score += 25; // Broad impulse sweet spot
-      } else if (d.dealPrice > 1999 && d.dealPrice <= 3499) {
-        score += 15; // Mid-range sweet spot (branded shoes, winter jackets)
-      } else if (d.dealPrice > 3500) {
-        score -= 40; // High ticket penalty: slow conversion, deliberate buy
+        score += 40;
+      } else if (d.dealPrice >= 199 && d.dealPrice <= 799) {
+        score += 55; // Exact ₹454 average order sweet spot!
+      } else if (d.dealPrice >= 100 && d.dealPrice <= 1499) {
+        score += 35; // Broad impulse sweet spot
+      } else if (d.dealPrice > 1499 && d.dealPrice <= 2999) {
+        score += 10; // Mid-range (branded shoes, winter jackets)
+      } else if (d.dealPrice > 3000) {
+        score -= 45; // High ticket penalty: low conversion (1.27% on computers/tablets)
       }
 
       // 2. High customer rating: ensures quality over cheap junk
