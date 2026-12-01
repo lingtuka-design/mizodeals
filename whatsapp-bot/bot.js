@@ -898,29 +898,19 @@ async function startBot() {
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
-    let waVersion;
+    let waVersion = [2, 3000, 1056643362];
     try {
       const liveWa = await fetchLatestWaWebVersion();
-      if (liveWa?.version && liveWa.isLatest !== false) {
+      if (Array.isArray(liveWa?.version) && liveWa.version.length === 3 && liveWa.version[2] >= 1056643362) {
         waVersion = liveWa.version;
-      } else {
-        const latest = await fetchLatestBaileysVersion();
-        waVersion = latest?.version;
       }
       console.log(`📡 Using Live WhatsApp Web version: ${JSON.stringify(waVersion)}`);
     } catch (vErr) {
-      try {
-        const latest = await fetchLatestBaileysVersion();
-        waVersion = latest?.version;
-        console.log(`📡 Using Baileys fallback WA version: ${JSON.stringify(waVersion)}`);
-      } catch (vErr2) {
-        console.warn('⚠️ Could not fetch latest WA version, using default:', vErr2.message);
-      }
+      console.warn('⚠️ Could not fetch live WA version, using verified fallback:', JSON.stringify(waVersion));
     }
 
     const sock = makeWASocket({
-      ...(waVersion ? { version: waVersion } : {}),
-      browser: Browsers.macOS('Desktop'),
+      version: waVersion,
       auth: state,
       logger: pino({ level: 'silent' }),
       printQRInTerminal: false,
@@ -990,8 +980,9 @@ async function startBot() {
       if (connection === 'close') {
         isConnected = false;
         const statusCode = lastDisconnect?.error?.output?.statusCode;
+        const errMsg = lastDisconnect?.error?.message || '';
         const isLoggedOut = statusCode === DisconnectReason.loggedOut;
-        console.log(`Connection closed (statusCode: ${statusCode}). Logged out: ${isLoggedOut}`);
+        console.log(`Connection closed (statusCode: ${statusCode}${errMsg ? ` - ${errMsg}` : ''}). Logged out: ${isLoggedOut}`);
 
         // Thoroughly dismantle closed socket
         try {
