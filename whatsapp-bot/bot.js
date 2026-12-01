@@ -1,4 +1,4 @@
-import { makeWASocket, useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
+import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import QRCode from 'qrcode';
@@ -898,7 +898,17 @@ async function startBot() {
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
+    let waVersion;
+    try {
+      const latest = await fetchLatestBaileysVersion();
+      waVersion = latest?.version;
+      console.log(`📡 Using WhatsApp Web version: ${JSON.stringify(waVersion)}`);
+    } catch (vErr) {
+      console.warn('⚠️ Could not fetch latest WA version, using default:', vErr.message);
+    }
+
     const sock = makeWASocket({
+      ...(waVersion ? { version: waVersion } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
       printQRInTerminal: false,
