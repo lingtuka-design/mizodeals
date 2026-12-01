@@ -1,4 +1,4 @@
-import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
+import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion, fetchLatestBaileysVersion, Browsers } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import QRCode from 'qrcode';
@@ -900,15 +900,27 @@ async function startBot() {
 
     let waVersion;
     try {
-      const latest = await fetchLatestBaileysVersion();
-      waVersion = latest?.version;
-      console.log(`📡 Using WhatsApp Web version: ${JSON.stringify(waVersion)}`);
+      const liveWa = await fetchLatestWaWebVersion();
+      if (liveWa?.version && liveWa.isLatest !== false) {
+        waVersion = liveWa.version;
+      } else {
+        const latest = await fetchLatestBaileysVersion();
+        waVersion = latest?.version;
+      }
+      console.log(`📡 Using Live WhatsApp Web version: ${JSON.stringify(waVersion)}`);
     } catch (vErr) {
-      console.warn('⚠️ Could not fetch latest WA version, using default:', vErr.message);
+      try {
+        const latest = await fetchLatestBaileysVersion();
+        waVersion = latest?.version;
+        console.log(`📡 Using Baileys fallback WA version: ${JSON.stringify(waVersion)}`);
+      } catch (vErr2) {
+        console.warn('⚠️ Could not fetch latest WA version, using default:', vErr2.message);
+      }
     }
 
     const sock = makeWASocket({
       ...(waVersion ? { version: waVersion } : {}),
+      browser: Browsers.macOS('Desktop'),
       auth: state,
       logger: pino({ level: 'silent' }),
       printQRInTerminal: false,
