@@ -322,7 +322,9 @@ function formatMessage(deal, dealUrl = `https://mizodeals.com/deals/${deal.id}`)
     ? '*MAN TLAHNIAM NASA!*\n'
     : '*MAN TLAHNIAM!*\n';
 
+  const isDecPeak = new Date().getMonth() === 11 && new Date().getDate() <= 23;
   const pType = getProductType(deal);
+  const dMacro = getMacroCategory(deal);
   if (pType === 'smartphones') {
     lootHeader = '*📱 SMARTPHONE & 5G MOBILE LOOT!*\n';
   } else if (pType === 'kitchen_home') {
@@ -332,21 +334,29 @@ function formatMessage(deal, dealUrl = `https://mizodeals.com/deals/${deal.id}`)
   } else if (/\b(?:beanie|lukhum|woolen\s*cap|winter\s*cap|muffler)\b/i.test(deal.title || '')) {
     lootHeader = '*🧢 LUKHUM LUM & MUFFLER!*\n';
   } else if (/\b(?:wool|woolen|sweater|cardigan|pullover)\b/i.test(deal.title || '')) {
-    lootHeader = '*🧶 WOOL KAWR LUM & SWEATER!*\n';
+    lootHeader = isDecPeak ? '*🧶 KRISMAS WOOL KAWR LUM & SWEATER!*\n' : '*🧶 WOOL KAWR LUM & SWEATER!*\n';
+  } else if (/\b(?:blazer|formal\s*shirt|tailored|suit\s*coat|midi\s*dress|maxi\s*dress)\b/i.test(deal.title || '')) {
+    lootHeader = isDecPeak ? '*🎄 KRISMAS & BIAK IN SMART WEAR!*\n' : '*👔 BIAK IN & SMART FORMAL WEAR!*\n';
   } else if (pType === 'winterwear' || isWinter) {
-    lootHeader = '*🧥 THLASIK INTHUAM LUMNA!*\n';
+    lootHeader = isDecPeak ? '*🧥 KRISMAS JACKET & KAWR LUM THAR!*\n' : '*🧥 THLASIK INTHUAM LUMNA!*\n';
   } else if (pType === 'audio_gadgets' || pType === 'tech_accessories') {
     lootHeader = '*🎧 WIRELESS GADGETS & TECH DEALS!*\n';
   } else if (pType === 'beauty_grooming') {
     const isWomenSpecific = /women|woman|ladies|girl|lipstick|kajal|serum|sunscreen|lip\s*balm|skincare|handbag|tote|clutch|earring|necklace|dress|mascara|makeup|facial|lotion/i.test(deal.title || '') || deal.store === 'nykaa';
     lootHeader = isWomenSpecific ? '*✨ HMEICHHETÊ TAN BIK (BEAUTY & SKINCARE)!*\n' : '*✨ BEAUTY & GROOMING DEALS!*\n';
   } else if (pType === 'women_fashion') {
-    lootHeader = '*✨ HMEICHHE DUHZAWNG / FASHION PICK!*\n';
+    lootHeader = isDecPeak ? '*🎄 HMEICHHE KRISMAS & BIAK IN DRESS!*\n' : '*✨ HMEICHHE DUHZAWNG / FASHION PICK!*\n';
   } else if (pType === 'smart_pants' || /\b(?:smart\s*pants?|formal\s*trousers?|chinos?|casual\s*trousers?|trousers?)\b/i.test(deal.title || '')) {
-    lootHeader = '*👖 MIPA SMART PANTS & TROUSERS DEALS!*\n';
-  } else if (/shoe|sneaker|derby|loafer|boot|oxford|reebok|puma|adidas|nike/i.test(deal.title || '')) {
-    lootHeader = '*👟 PHEIKHAWK, SNEAKERS & SMART SHOES!*\n';
+    lootHeader = isDecPeak ? '*👖 KRISMAS & BIAK IN SMART PANTS!*\n' : '*👖 MIPA SMART PANTS & TROUSERS DEALS!*\n';
+  } else if (/shoe|sneaker|derby|loafer|boot|oxford|moccasin|reebok|puma|adidas|nike/i.test(deal.title || '')) {
+    lootHeader = isDecPeak ? '*👟 KRISMAS SNEAKERS & BIAK IN PHEIKHAWK!*\n' : '*👟 PHEIKHAWK, SNEAKERS & SMART SHOES!*\n';
   }
+
+  const isDecOrderWindow = new Date().getMonth() === 11 && new Date().getDate() <= 16;
+  const xmasUrgencyLine =
+    isDecOrderWindow && (dMacro === 'winterwear' || dMacro === 'fashion_lifestyle')
+      ? '\n🎄 _Krismas hmaa thleng hman turin chah vat rawh!_\n'
+      : '';
 
   const title = cleanTitle(deal.title);
   const cleanStore = (deal.store || 'amazon').toLowerCase().trim();
@@ -368,7 +378,7 @@ function formatMessage(deal, dealUrl = `https://mizodeals.com/deals/${deal.id}`)
     `• Store: ${storeName}\n` +
     `• Rating: ${deal.rating}/5 (${deal.ratingsCount.toLocaleString('en-IN')}+ reviews)\n` +
     `${deal.couponText ? `• Coupon: ${deal.couponText}\n` : ''}\n` +
-    `👉 *Enna leh Leina (Deal Link):*\n${dealUrl}\n\n` +
+    `👉 *Enna leh Leina (Deal Link):*\n${dealUrl}\n${xmasUrgencyLine}\n` +
     `📲 _Shared via Mizodeals VIP (mizodeals.com)_`
   );
 }
@@ -430,10 +440,16 @@ const FB_MIN_DISCOUNT = 60; // Only post high-discount deals (>= 60% OFF) to Fac
 function canPostToFacebook(deal) {
   if (!FB_PAGE_ID || !FB_PAGE_ACCESS_TOKEN) return { allowed: false, reason: 'No FB credentials' };
 
-  // 1. High discount / Loot deal gate
+  // 1. High discount / Loot deal gate + December Visual Christmas Fashion Priority
+  const isDecXmas = new Date().getMonth() === 11 && new Date().getDate() <= 25;
+  const macro = getMacroCategory(deal);
+  const minDisc = isDecXmas && (macro === 'winterwear' || macro === 'fashion_lifestyle') ? 50 : FB_MIN_DISCOUNT;
+  if (isDecXmas && macro !== 'winterwear' && macro !== 'fashion_lifestyle') {
+    return { allowed: false, reason: `December FB priority: reserving Facebook Page for Krismas fashion & footwear` };
+  }
   const discount = deal.discountPercent || 0;
-  if (discount < FB_MIN_DISCOUNT && !deal.isLootDeal) {
-    return { allowed: false, reason: `Discount ${discount}% is below ${FB_MIN_DISCOUNT}% threshold` };
+  if (discount < minDisc && !deal.isLootDeal) {
+    return { allowed: false, reason: `Discount ${discount}% is below ${minDisc}% threshold` };
   }
 
   // 2. Active hours gate: 08:00 AM to 10:30 PM IST (Asia/Kolkata)
@@ -1344,30 +1360,33 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
       }
 
       // 1. SEASONAL WINTERWEAR & CHRISTMAS FASHION PRIORITY BOOST (Nov-Dec surge in Mizoram):
-      const currentMonth = new Date().getMonth(); // 10 = Nov, 11 = Dec, 0 = Jan, 1 = Feb
+      const nowDate = new Date();
+      const currentMonth = nowDate.getMonth(); // 10 = Nov, 11 = Dec, 0 = Jan, 1 = Feb
       const isWinterSeason = [10, 11, 0, 1].includes(currentMonth);
       const isChristmasSeason = [10, 11].includes(currentMonth); // Nov & Dec
+      const isDecPeakXmas = currentMonth === 11 && nowDate.getDate() <= 23;
       if (dMacro === 'winterwear') {
-        score += isChristmasSeason ? 95 : isWinterSeason ? 65 : 25;
-        // Extra priority for Sweatshirts & Woolen Sweaters/Cardigans
-        if (/\b(?:sweatshirt|sweatshirts|wool|woolen|sweater|sweaters|cardigan|cardigans|pullover)\b/i.test(d.title || '')) {
-          score += 55;
+        score += isDecPeakXmas ? 115 : isChristmasSeason ? 95 : isWinterSeason ? 65 : 25;
+        // Extra priority for Jackets, Sweatshirts & Woolen Sweaters/Cardigans
+        if (/\b(?:jacket|jackets|puffer|bomber|sweatshirt|sweatshirts|wool|woolen|sweater|sweaters|cardigan|cardigans|pullover)\b/i.test(d.title || '')) {
+          score += 45;
         }
       }
 
-      // 2. High Value Demand-Weighted Categories (Backed by Amazon Associates Mizo Demand Data):
+      // 2. High Value Demand-Weighted Categories (Backed by Amazon Associates + Krismas Surge):
       if (dMacro === 'home_kitchen') {
-        score += 70; // 650+ clicks across Home, Kitchen & Home Improvement
+        score += isDecPeakXmas ? 45 : 70;
       }
       if (dMacro === 'beauty') {
-        score += 75; // Highest conversion (7.31%) & highest commission (6.40%)
+        score += isDecPeakXmas ? 50 : 75;
       }
       if (dMacro === 'fashion_lifestyle') {
-        score += isChristmasSeason ? 80 : 35; // Christmas shoes, sneakers, smart pants & clothing
+        score += isDecPeakXmas ? 110 : isChristmasSeason ? 80 : 35; // Biak In Blazers, Shirts, Smart Pants, Dresses, Sneakers, Smart Shoes
       }
-      // Tech Gadgets (~35% max share, deprioritize expensive low-converting tech):
+      // Tech Gadgets (~15-20% during Dec Krismas peak, ~35% otherwise):
       if (dMacro === 'tech_gadgets') {
-        score += techInLast6 < 2 ? 30 : 5;
+        const techLimit = isDecPeakXmas ? 1 : 2;
+        score += techInLast6 < techLimit ? 25 : -45;
         if (d.dealPrice > 1500) score -= 25;
       }
 
