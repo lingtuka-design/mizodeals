@@ -1354,17 +1354,21 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
         score += 30; // Strong bonus to prioritize Amazon deals
       }
 
-      // 0d. Deprioritize low-interest miscellaneous clutter (pencil cases, car mounts, stickers, etc.)
-      if (/pencil\s*case|pencil\s*box|car\s*mount|air\s*vent|wall\s*sticker|keychain|phone\s*stand|screen\s*guard/i.test(d.title || '')) {
-        score -= 80;
-      }
-
-      // 1. SEASONAL WINTERWEAR & CHRISTMAS FASHION PRIORITY BOOST (Nov-Dec surge in Mizoram):
       const nowDate = new Date();
       const currentMonth = nowDate.getMonth(); // 10 = Nov, 11 = Dec, 0 = Jan, 1 = Feb
       const isWinterSeason = [10, 11, 0, 1].includes(currentMonth);
       const isChristmasSeason = [10, 11].includes(currentMonth); // Nov & Dec
       const isDecPeakXmas = currentMonth === 11 && nowDate.getDate() <= 23;
+
+      // 0d. Deprioritize low-interest clutter & summer-only tops/t-shirts during winter season
+      if (/pencil\s*case|pencil\s*box|car\s*mount|air\s*vent|wall\s*sticker|keychain|phone\s*stand|screen\s*guard/i.test(d.title || '')) {
+        score -= 80;
+      }
+      if (isWinterSeason && /\b(?:crop\s*top|tank\s*top|sleeveless|camisole|shorts|flip\s*flop|t-shirt|tee\b|smocked|flared\s*sleeves\s*top)\b/i.test(d.title || '') && !isActualWinterwear(d.title || '')) {
+        score -= 65; // Push summer tops/tees down so Winterwear & Gadgets lead
+      }
+
+      // 1. SEASONAL WINTERWEAR & CHRISTMAS FASHION PRIORITY BOOST (Nov-Dec surge in Mizoram):
       if (dMacro === 'winterwear') {
         score += isDecPeakXmas ? 115 : isChristmasSeason ? 95 : isWinterSeason ? 65 : 25;
         // Extra priority for Jackets, Sweatshirts & Woolen Sweaters/Cardigans
@@ -1383,11 +1387,10 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
       if (dMacro === 'fashion_lifestyle') {
         score += isDecPeakXmas ? 110 : isChristmasSeason ? 80 : 35; // Biak In Blazers, Shirts, Smart Pants, Dresses, Sneakers, Smart Shoes
       }
-      // Tech Gadgets (~15-20% during Dec Krismas peak, ~35% otherwise):
+      // Tech Gadgets (Boosted alongside Winterwear per user request, capped at 2 of last 6):
       if (dMacro === 'tech_gadgets') {
-        const techLimit = isDecPeakXmas ? 1 : 2;
-        score += techInLast6 < techLimit ? 25 : -45;
-        if (d.dealPrice > 1500) score -= 25;
+        score += techInLast6 < 2 ? 75 : -20;
+        if (d.dealPrice > 2500) score -= 20;
       }
 
       // 1b. Price Sweet Spot Boost (Aligned with ₹454 avg ordered item & impulse conversion):
@@ -1548,7 +1551,7 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
       }
     }
 
-    // Hard ~35% Gadgets Quota Gate: if >= 2 of last 6 posts were tech_gadgets, prefer non-tech deals
+    // Hard Gadgets Quota Gate: allow up to 2 of last 6 posts (33%) so Gadgets + Winterwear both shine
     const techQuotaFull = techInLast6 >= 2 || lastPostedMacro === 'tech_gadgets';
 
     // Step 1: Ensure Slot 1 is an Amazon deal (Guarantees Amazon >= 50% across every run)
