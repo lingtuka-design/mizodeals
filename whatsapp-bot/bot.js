@@ -523,29 +523,29 @@ function ensureAutoPostScheduler() {
   }, 2 * 60 * 1000);
 }
 
-// Background Auto-Scraper Scheduler: ensures Amazon, Myntra, and Meesho catalogs stay freshly updated 24/7
+// Background Auto-Scraper Scheduler: Quality-first 2-hour cycle (top 20 deals per run)
 let autoScraperInterval = null;
 let autoScraperSourceIndex = 0;
-const AUTO_SCRAPE_CYCLE_SOURCES = ['winterwear', 'nykaa', 'amazon', 'myntra', 'winterwear', 'meesho', 'indiadesire', 'amazon', 'all'];
+const AUTO_SCRAPE_CYCLE_SOURCES = ['winterwear', 'amazon', 'myntra', 'winterwear', 'nykaa', 'indiadesire'];
 
 function ensureAutoScraperScheduler() {
   if (autoScraperInterval) return;
-  console.log('⏰ Auto-scraper background timer scheduled: Harvests fresh daily deals every 45 minutes');
+  console.log('⏰ Auto-scraper background timer scheduled: Harvests top 20 quality deals every 2 hours');
   autoScraperInterval = setInterval(async () => {
     try {
       const src = AUTO_SCRAPE_CYCLE_SOURCES[autoScraperSourceIndex % AUTO_SCRAPE_CYCLE_SOURCES.length];
       autoScraperSourceIndex++;
-      const limit = src === 'indiadesire' ? 60 : src === 'amazon' ? 50 : 35;
-      console.log(`🌾 [Auto-Scraper Daily Harvest] Running background sync for [${src.toUpperCase()}]...`);
+      const limit = 20;
+      console.log(`🌾 [Auto-Scraper Quality Harvest] Running background sync for [${src.toUpperCase()}] (top ${limit})...`);
       const hRes = await fetch(`https://mizodeals.com/api/multi-scraper?autoPublish=true&source=${src}&limit=${limit}`, {
         signal: AbortSignal.timeout(60000),
       });
       const hData = await hRes.json();
-      console.log(`🌾 [Auto-Scraper Daily Harvest] Finished: harvested ${hData.count || 0} deals (${hData.insertedCount || 0} new/updated in Cloud D1)`);
+      console.log(`🌾 [Auto-Scraper Quality Harvest] Finished: harvested ${hData.count || 0} deals (${hData.insertedCount || 0} new/updated in Cloud D1)`);
     } catch (e) {
-      console.warn('🌾 [Auto-Scraper Daily Harvest] Notice:', e.message);
+      console.warn('🌾 [Auto-Scraper Quality Harvest] Notice:', e.message);
     }
-  }, 45 * 60 * 1000);
+  }, 2 * 60 * 60 * 1000);
 }
 
 // Keep Render Free Tier awake
@@ -1386,10 +1386,13 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
       }
       if (dMacro === 'fashion_lifestyle') {
         score += isDecPeakXmas ? 110 : isChristmasSeason ? 80 : 35; // Biak In Blazers, Shirts, Smart Pants, Dresses, Sneakers, Smart Shoes
+        if (/\b(?:sneaker|sneakers|shoe|shoes|loafer|oxford|boot)\b/i.test(d.title || '')) {
+          score += 25; // Extra winter/Christmas sneaker & shoe emphasis
+        }
       }
       // Tech Gadgets (Boosted alongside Winterwear per user request, capped at 2 of last 6):
       if (dMacro === 'tech_gadgets') {
-        score += techInLast6 < 2 ? 75 : -20;
+        score += techInLast6 < 2 ? 80 : -25;
         if (d.dealPrice > 2500) score -= 20;
       }
 

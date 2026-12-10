@@ -233,6 +233,21 @@ function isPriceAndLogisticsViable(price: number, discountPercent: number, categ
     }
     return false;
   }
+
+  // Quality-First Gate: only scrape genuine high-discount deals (prevents low-value clutter)
+  if (category === 'general' && discountPercent < 55) return false;
+  if (category === 'winterwear' || category === 'shoes_fashion' || category === 'beauty' || category === 'home_kitchen') {
+    if (discountPercent < 40) return false;
+  } else if (discountPercent < 50) {
+    return false;
+  }
+
+  // During cold season (Nov-Feb), skip summer-only tops/shorts/flip-flops
+  const m = new Date().getMonth();
+  if ([10, 11, 0, 1].includes(m) && title && /\b(?:crop\s*top|tank\s*top|sleeveless|camisole|shorts|flip\s*flop|smocked|flared\s*sleeves\s*top)\b/i.test(title) && !isActualWinterwear(title)) {
+    return false;
+  }
+
   return true;
 }
 
@@ -2297,9 +2312,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Automated Maintenance: Auto-prune stale deals older than 21 days (3 weeks) or marked expired
+    // Automated Maintenance: Auto-prune stale deals older than 10 days or marked expired
     try {
-      await env.DB.prepare("DELETE FROM deals WHERE created_at < datetime('now', '-21 days') OR status = 'expired'").run();
+      await env.DB.prepare("DELETE FROM deals WHERE created_at < datetime('now', '-10 days') OR status = 'expired'").run();
     } catch (pruneErr) {
       // Non-blocking cleanup
     }
