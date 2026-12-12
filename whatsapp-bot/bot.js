@@ -479,8 +479,16 @@ let lastCheckTime = null;
 let lastSuccessfulPostTime = 0;
 const MIN_AUTO_POST_INTERVAL_MS = 30 * 60 * 1000; // Strictly minimum 30 minutes between automated deal posts
 let isChecking = false;
+let isStartingBot = false;
 let reconnectTimer = null;
 let autoPostInterval = null;
+
+function cancelReconnectTimer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
 
 function triggerReconnect(delayMs = 3000) {
   if (reconnectTimer) return;
@@ -811,7 +819,7 @@ ${recentLogs.slice(-15).join('\n')}
       <p style="font-size:13px;color:#78716c;">Connected to Official Channel:<br><code style="background:#f5f5f4;padding:4px 8px;border-radius:6px;">120363414138647022@newsletter</code></p>
       
       <div style="margin:20px 0;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;text-align:left;font-size:13px;color:#334155;line-height:1.6;">
-        <div>🚀 <b>Bot Build:</b> <span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:6px;font-weight:600;">v3.9-xmas-fashion-35pct-tech</span></div>
+        <div>🚀 <b>Bot Build:</b> <span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:6px;font-weight:600;">v4.0-stable-no-440-loop</span></div>
         <div>⏰ <b>Last Post Check:</b> ${lastCheckTime ? lastCheckTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'In Progress...'}</div>
         <div>⏳ <b>Next Auto Post:</b> ${lastSuccessfulPostTime ? new Date(lastSuccessfulPostTime + MIN_AUTO_POST_INTERVAL_MS).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Every 30 minutes'}</div>
         <div>📦 <b>Total Deals Sent:</b> ${postedCount}</div>
@@ -879,6 +887,12 @@ ${recentLogs.length > 0 ? recentLogs.join('\n') : 'Initializing bot...'}
   });
 
 async function startBot() {
+  if (isStartingBot) {
+    console.log('⏳ startBot() already in progress, skipping duplicate launch.');
+    return;
+  }
+  isStartingBot = true;
+  cancelReconnectTimer();
   try {
     let sessionRestoredFromD1 = false;
     // 1. Auto-restore session from Cloudflare D1 if local auth_info is missing
@@ -994,11 +1008,9 @@ async function startBot() {
       }
 
       if (connection === 'close') {
-        isConnected = false;
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const errMsg = lastDisconnect?.error?.message || '';
         const isLoggedOut = statusCode === DisconnectReason.loggedOut;
-        console.log(`Connection closed (statusCode: ${statusCode}${errMsg ? ` - ${errMsg}` : ''}). Logged out: ${isLoggedOut}`);
 
         // Thoroughly dismantle closed socket
         try {
@@ -1006,7 +1018,15 @@ async function startBot() {
           sock.ws?.close();
           sock.end(undefined);
         } catch (e) {}
-        if (activeSock === sock) activeSock = null;
+
+        // Ignore stale socket close if a newer socket is already active
+        if (activeSock && activeSock !== sock) {
+          console.log(`ℹ️ Ignored close event from stale socket (statusCode: ${statusCode}). Active socket remains connected.`);
+          return;
+        }
+        isConnected = false;
+        activeSock = null;
+        console.log(`Connection closed (statusCode: ${statusCode}${errMsg ? ` - ${errMsg}` : ''}). Logged out: ${isLoggedOut}`);
 
         if (isLoggedOut) {
           console.warn('⚠️ WhatsApp session logged out / expired (401). Purging stale auth for fresh QR...');
@@ -1026,6 +1046,7 @@ async function startBot() {
           triggerReconnect(4000);
         }
       } else if (connection === 'open') {
+        cancelReconnectTimer();
         isConnected = true;
         activeSock = sock;
         latestQrDataUrl = null;
@@ -1089,6 +1110,8 @@ async function startBot() {
   } catch (err) {
     console.error('Fatal error starting WhatsApp bot:', err.message);
     triggerReconnect(5000);
+  } finally {
+    isStartingBot = false;
   }
 }
 
