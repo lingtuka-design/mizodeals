@@ -97,6 +97,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         return false;
       }
 
+      // Strictly hide Summer Wear during cold season (Nov-Feb in Mizoram)
+      const currentMonth = new Date().getMonth();
+      const isWarmItem = /\b(?:hoodie|hoodies|jacket|jackets|sweater|sweaters|sweatshirt|sweatshirts|fleece|cardigan|cardigans|muffler|mufflers|beanie|beanies|lukhum|scarf|scarves|woolen|pullover|socks?|overcoat|windcheater|puffer|shawl|thermal|winter)\b/i.test(title);
+      if (
+        [10, 11, 0, 1].includes(currentMonth) &&
+        !isWarmItem &&
+        /\b(?:t-?shirts?|t\s+shirts?|tees?|polo\s*(?:t-?shirt|shirt|tee|neck)?|half\s*sleeves?|short\s*sleeves?|cap\s*sleeves?|sleeveless|crop\s*tops?|tank\s*tops?|camisoles?|spaghetti\s*straps?|halter\s*neck|tube\s*tops?|off\s*shoulders?|backless|bralettes?|strappy\s*tops?|smocked|flared\s*sleeves?\s*top|peplum\s*tops?|chiffon\s*tops?|georgette\s*tops?|summer\s*(?:wear|dress|top|shirt|pant|collection|casual)|beach\s*wear|swim\s*suit|swim\s*wear|bikini|sundress|sun\s*dress|slip\s*dress|rompers?|playsuits?|shorts?|bermudas?|capris?|boxers?|boardshorts?|cotton\s*shorts?|denim\s*shorts?|cargo\s*shorts?|gym\s*shorts?|running\s*shorts?|nighty|nightgown|flip\s*-?flops?|sliders?|sandals?|slippers?|chappals?|floaters?|open\s*toe|linen\s*shirts?)\b/i.test(title)
+      ) {
+        return false;
+      }
+
       return true;
     });
 

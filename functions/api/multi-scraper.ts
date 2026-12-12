@@ -117,6 +117,15 @@ export function isMobilePhone(title: string): boolean {
   return /\b(?:smartphone|mobile\s*phone|5g\s*phone|iphone(?:\s*(?:1[1-7]|se))?|galaxy\s*(?:s\d{2}[a-z]*|m\d{2}[a-z]*|a\d{2}[a-z]*|f\d{2}[a-z]*|z\s*(?:fold|flip)\d*|\w+)|redmi(?:\s*(?:note|\d{1,2}[a-z]*|c\d{1,2}|a\d{1,2}|\w+))?|realme(?:\s*(?:narzo|\d{1,2}[a-z]*|gt|p\d|c\d{1,2}|\w+))?|poco(?:\s*(?:c|m|x|f)\d{1,2}[a-z]*|\w+)?|oneplus(?:\s*(?:nord|\d{1,2}[a-z]?|\w+))?|iqoo(?:\s*(?:z|neo|\d{1,2}[a-z]*|\w+))?|motorola|moto\s*(?:edge|g\d{2})|pixel\s*(?:[6-9]|1[0-2])|vivo\s*(?:t\d|y\d|v\d|x\d|\w+)|oppo\s*(?:a\d|k\d|reno|find|\w+)|nothing\s*phone)\b/i.test(t);
 }
 
+// Cold-season (Nov-Feb) summer wear detector: strictly block summer-only clothing & open footwear
+function isSummerWear(title: string): boolean {
+  if (!title) return false;
+  if (isActualWinterwear(title)) return false;
+  return /\b(?:t-?shirts?|t\s+shirts?|tees?|polo\s*(?:t-?shirt|shirt|tee|neck)?|half\s*sleeves?|short\s*sleeves?|cap\s*sleeves?|sleeveless|crop\s*tops?|tank\s*tops?|camisoles?|spaghetti\s*straps?|halter\s*neck|tube\s*tops?|off\s*shoulders?|backless|bralettes?|strappy\s*tops?|smocked|flared\s*sleeves?\s*top|peplum\s*tops?|chiffon\s*tops?|georgette\s*tops?|summer\s*(?:wear|dress|top|shirt|pant|collection|casual)|beach\s*wear|swim\s*suit|swim\s*wear|bikini|sundress|sun\s*dress|slip\s*dress|rompers?|playsuits?|shorts?|bermudas?|capris?|boxers?|boardshorts?|cotton\s*shorts?|denim\s*shorts?|cargo\s*shorts?|gym\s*shorts?|running\s*shorts?|nighty|nightgown|flip\s*-?flops?|sliders?|sandals?|slippers?|chappals?|floaters?|open\s*toe|linen\s*shirts?)\b/i.test(
+    title
+  );
+}
+
 // Strict winterwear detector: prevents thermal paste/lamination/flask, dishwashing gloves, or coating from matching
 function isActualWinterwear(title: string): boolean {
   if (!title) return false;
@@ -205,6 +214,11 @@ function isBlockedProduct(title: string): boolean {
   if (/\b(?:saree|sarees|sari|saris|kurta|kurtas|kurti|kurtis|salwar|churidar|churidaar|anarkali|lehenga|lahenga|ghagra|dupatta|patiala|sharara|gharara|dhoti|sherwani|bandhgala|nehru\s*jacket|ethnic\s*(?:wear|set|dress|dresses|motifs|top|kurta|suit|leather)|banarasi|kanjivaram|paithani|petticoat|blouse\s*piece|saree\s*pin|palazzo\s*set)\b/i.test(title)) {
     return true;
   }
+  // 8. Strictly block Summer Wear during cold season (Nov-Feb in Mizoram)
+  const currentMonth = new Date().getMonth();
+  if ([10, 11, 0, 1].includes(currentMonth) && isSummerWear(title)) {
+    return true;
+  }
   return false;
 }
 
@@ -242,9 +256,9 @@ function isPriceAndLogisticsViable(price: number, discountPercent: number, categ
     return false;
   }
 
-  // During cold season (Nov-Feb), skip summer-only tops/shorts/flip-flops
+  // During cold season (Nov-Feb), skip all summer wear & open footwear
   const m = new Date().getMonth();
-  if ([10, 11, 0, 1].includes(m) && title && /\b(?:crop\s*top|tank\s*top|sleeveless|camisole|shorts|flip\s*flop|smocked|flared\s*sleeves\s*top)\b/i.test(title) && !isActualWinterwear(title)) {
+  if ([10, 11, 0, 1].includes(m) && title && isSummerWear(title)) {
     return false;
   }
 
@@ -260,34 +274,42 @@ function computeDealScore(deal: ScrapedDeal): number {
   const cat = deal.category;
   const title = deal.title.toLowerCase();
 
-  // Pillar 1: Tech Accessories & Mobile Gadgets (+35)
+  // Pillar 1: Tech Accessories & Mobile Gadgets (+45)
   if (
     cat === 'gadgets' ||
     /earbud|airpod|headphone|earphone|neckband|tws|smartwatch|watch|charger|cable|power\s*bank|powerbank|mouse|keyboard|pendrive|flash\s*drive|speaker|soundbar|bluetooth|tripod|otg/i.test(title)
   ) {
-    score += 35;
+    score += 45;
   }
 
-  // Pillar 2: Kitchen Utilities & Daily Home Essentials (+30)
+  // Pillar 2: Kitchen Utilities & Daily Home Essentials (+20)
   if (
     cat === 'home_kitchen' ||
     /kettle|bottle|flask|knife|cooker|pan|chopper|grinder|organizer|rack|dispenser|blender|towel|mop/i.test(title)
   ) {
-    score += 30;
+    score += 20;
   }
 
-  // Pillar 3: Personal Grooming & Beauty (+35)
+  // Pillar 3: Personal Grooming & Beauty (+25)
   if (
     cat === 'beauty' ||
     /perfume|serum|sunscreen|facewash|cream|lotion|shampoo|trimmer|shaver|hair\s*dryer|skincare|cosmetic|lipstick/i.test(title)
   ) {
-    score += 35;
+    score += 25;
   }
 
-  // Winter Wear & Warm Accessories (+30)
-  if (
-    /hoodie|jacket|sweater|beanie|muffler|scarf|gloves|thermal|fleece|woolen|cardigan|lukhum/i.test(title)
-  ) {
+  // Cold Season Top Priority: Winter Wear & Warm Clothing (+55, extra +20 for jackets/hoodies/sweatshirts/sweaters)
+  if (isActualWinterwear(deal.title)) {
+    score += 55;
+    if (/\b(?:hoodie|jacket|puffer|bomber|sweatshirt|sweater|cardigan|pullover|woolen|wool)\b/i.test(title)) {
+      score += 20;
+    }
+  }
+
+  // Sneakers, Smart Shoes & Cold-Season Smart Fashion (+40 shoes / +30 smart fashion)
+  if (/\b(?:sneaker|sneakers|shoe|shoes|loafer|oxford|derby|boot|boots|formal\s*shoe|smart\s*shoe)\b/i.test(title)) {
+    score += 40;
+  } else if (/\b(?:blazer|formal\s*shirt|smart\s*pants?|trousers?|chinos?|jeans|midi\s*dress|maxi\s*dress|coat)\b/i.test(title)) {
     score += 30;
   }
 

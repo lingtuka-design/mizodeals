@@ -227,6 +227,12 @@ function isMobilePhone(title) {
   return /\b(?:smartphone|mobile\s*phone|5g\s*phone|iphone(?:\s*(?:1[1-7]|se))?|galaxy\s*(?:s\d{2}[a-z]*|m\d{2}[a-z]*|a\d{2}[a-z]*|f\d{2}[a-z]*|z\s*(?:fold|flip)\d*|\w+)|redmi(?:\s*(?:note|\d{1,2}[a-z]*|c\d{1,2}|a\d{1,2}|\w+))?|realme(?:\s*(?:narzo|\d{1,2}[a-z]*|gt|p\d|c\d{1,2}|\w+))?|poco(?:\s*(?:c|m|x|f)\d{1,2}[a-z]*|\w+)?|oneplus(?:\s*(?:nord|\d{1,2}[a-z]?|\w+))?|iqoo(?:\s*(?:z|neo|\d{1,2}[a-z]*|\w+))?|motorola|moto\s*(?:edge|g\d{2})|pixel\s*(?:[6-9]|1[0-2])|vivo\s*(?:t\d|y\d|v\d|x\d|\w+)|oppo\s*(?:a\d|k\d|reno|find|\w+)|nothing\s*phone)\b/i.test(t);
 }
 
+function isSummerWear(title) {
+  if (!title) return false;
+  if (isActualWinterwear(title)) return false;
+  return /\b(?:t-?shirts?|t\s+shirts?|tees?|polo\s*(?:t-?shirt|shirt|tee|neck)?|half\s*sleeves?|short\s*sleeves?|cap\s*sleeves?|sleeveless|crop\s*tops?|tank\s*tops?|camisoles?|spaghetti\s*straps?|halter\s*neck|tube\s*tops?|off\s*shoulders?|backless|bralettes?|strappy\s*tops?|smocked|flared\s*sleeves?\s*top|peplum\s*tops?|chiffon\s*tops?|georgette\s*tops?|summer\s*(?:wear|dress|top|shirt|pant|collection|casual)|beach\s*wear|swim\s*suit|swim\s*wear|bikini|sundress|sun\s*dress|slip\s*dress|rompers?|playsuits?|shorts?|bermudas?|capris?|boxers?|boardshorts?|cotton\s*shorts?|denim\s*shorts?|cargo\s*shorts?|gym\s*shorts?|running\s*shorts?|nighty|nightgown|flip\s*-?flops?|sliders?|sandals?|slippers?|chappals?|floaters?|open\s*toe|linen\s*shirts?)\b/i.test(title);
+}
+
 function isActualWinterwear(title) {
   if (!title) return false;
   if (/(?:lamination|pouch|printer|paper|paste|grease|compound|heatsink|cpu|gpu|cutout|water\s*heater|geyser|kettle|flask|bottle|mug|lunch\s*box|dishwash|dish\s*wash|rubber\s*gloves|silicone\s*gloves|latex|nitrile|cleaning\s*gloves|boxing|gym\s*gloves|gardening|surgical|cream|lotion|moisturizer|coat\s*hook|coat\s*hanger|coat\s*stand|lab\s*coat|life\s*jacket|book\s*jacket|cable\s*jacket)/i.test(title)) {
@@ -819,7 +825,7 @@ ${recentLogs.slice(-15).join('\n')}
       <p style="font-size:13px;color:#78716c;">Connected to Official Channel:<br><code style="background:#f5f5f4;padding:4px 8px;border-radius:6px;">120363414138647022@newsletter</code></p>
       
       <div style="margin:20px 0;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;text-align:left;font-size:13px;color:#334155;line-height:1.6;">
-        <div>🚀 <b>Bot Build:</b> <span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:6px;font-weight:600;">v4.0-stable-no-440-loop</span></div>
+        <div>🚀 <b>Bot Build:</b> <span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:6px;font-weight:600;">v4.1-winter-no-summerwear</span></div>
         <div>⏰ <b>Last Post Check:</b> ${lastCheckTime ? lastCheckTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'In Progress...'}</div>
         <div>⏳ <b>Next Auto Post:</b> ${lastSuccessfulPostTime ? new Date(lastSuccessfulPostTime + MIN_AUTO_POST_INTERVAL_MS).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Every 30 minutes'}</div>
         <div>📦 <b>Total Deals Sent:</b> ${postedCount}</div>
@@ -1245,6 +1251,12 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
         return false;
       }
 
+      // Strictly exclude Summer Wear during cold season (Nov-Feb in Mizoram)
+      const currentMonthFilter = new Date().getMonth();
+      if ([10, 11, 0, 1].includes(currentMonthFilter) && isSummerWear(d.title || '')) {
+        return false;
+      }
+
       const isGadget = d.category === 'gadgets' || d.category === 'electronics';
       if (isGadget) {
         // Gadgets sweet spot: 30% to 75% discount
@@ -1314,6 +1326,7 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
         if (d.affiliateUrl && (d.affiliateUrl.includes('/s?k=') || d.affiliateUrl.includes('/deal/'))) return false;
         if (!d.imageUrl || !d.imageUrl.startsWith('http') || d.imageUrl.length < 15) return false;
         if (isMobilePhone(d.title || '')) return false;
+        if ([10, 11, 0, 1].includes(new Date().getMonth()) && isSummerWear(d.title || '')) return false;
         if (d.dealPrice > 4500 || d.dealPrice < 80) return false;
 
         // Ensure not posted in the last 24 hours
@@ -1383,39 +1396,41 @@ async function checkAndPostDeals(sock, channelJid, isManual = false) {
       const isChristmasSeason = [10, 11].includes(currentMonth); // Nov & Dec
       const isDecPeakXmas = currentMonth === 11 && nowDate.getDate() <= 23;
 
-      // 0d. Deprioritize low-interest clutter & summer-only tops/t-shirts during winter season
+      // 0d. Deprioritize low-interest clutter & summer-only wear during winter season
       if (/pencil\s*case|pencil\s*box|car\s*mount|air\s*vent|wall\s*sticker|keychain|phone\s*stand|screen\s*guard/i.test(d.title || '')) {
         score -= 80;
       }
-      if (isWinterSeason && /\b(?:crop\s*top|tank\s*top|sleeveless|camisole|shorts|flip\s*flop|t-shirt|tee\b|smocked|flared\s*sleeves\s*top)\b/i.test(d.title || '') && !isActualWinterwear(d.title || '')) {
-        score -= 65; // Push summer tops/tees down so Winterwear & Gadgets lead
+      if (isWinterSeason && isSummerWear(d.title || '')) {
+        score -= 200; // Hard fallback push-down so summer wear never surfaces during cold season
       }
 
-      // 1. SEASONAL WINTERWEAR & CHRISTMAS FASHION PRIORITY BOOST (Nov-Dec surge in Mizoram):
+      // 1. SEASONAL WINTERWEAR & CHRISTMAS FASHION PRIORITY BOOST (Nov-Feb surge in Mizoram):
       if (dMacro === 'winterwear') {
-        score += isDecPeakXmas ? 115 : isChristmasSeason ? 95 : isWinterSeason ? 65 : 25;
-        // Extra priority for Jackets, Sweatshirts & Woolen Sweaters/Cardigans
-        if (/\b(?:jacket|jackets|puffer|bomber|sweatshirt|sweatshirts|wool|woolen|sweater|sweaters|cardigan|cardigans|pullover)\b/i.test(d.title || '')) {
+        score += isDecPeakXmas ? 125 : isChristmasSeason ? 105 : isWinterSeason ? 80 : 25;
+        // Extra priority for Jackets, Hoodies, Sweatshirts & Woolen Sweaters/Cardigans
+        if (/\b(?:hoodie|hoodies|jacket|jackets|puffer|bomber|sweatshirt|sweatshirts|wool|woolen|sweater|sweaters|cardigan|cardigans|pullover)\b/i.test(d.title || '')) {
           score += 45;
         }
       }
 
-      // 2. High Value Demand-Weighted Categories (Backed by Amazon Associates + Krismas Surge):
+      // 2. High Value Demand-Weighted Categories (Backed by Amazon Associates + Cold Season Surge):
       if (dMacro === 'home_kitchen') {
-        score += isDecPeakXmas ? 45 : 70;
+        score += isDecPeakXmas ? 35 : 55;
       }
       if (dMacro === 'beauty') {
-        score += isDecPeakXmas ? 50 : 75;
+        score += isDecPeakXmas ? 40 : 60;
       }
       if (dMacro === 'fashion_lifestyle') {
-        score += isDecPeakXmas ? 110 : isChristmasSeason ? 80 : 35; // Biak In Blazers, Shirts, Smart Pants, Dresses, Sneakers, Smart Shoes
-        if (/\b(?:sneaker|sneakers|shoe|shoes|loafer|oxford|boot)\b/i.test(d.title || '')) {
-          score += 25; // Extra winter/Christmas sneaker & shoe emphasis
+        score += isDecPeakXmas ? 115 : isChristmasSeason ? 90 : isWinterSeason ? 65 : 35; // Biak In Blazers, Shirts, Smart Pants, Dresses, Sneakers, Smart Shoes
+        if (/\b(?:sneaker|sneakers|shoe|shoes|loafer|oxford|derby|boot|boots|smart\s*shoe|formal\s*shoe)\b/i.test(d.title || '')) {
+          score += 45; // Strong winter/Christmas sneaker & smart shoe emphasis
+        } else if (/\b(?:blazer|formal\s*shirt|smart\s*pants?|trousers?|chinos?|jeans|midi\s*dress|maxi\s*dress|coat)\b/i.test(d.title || '')) {
+          score += 25;
         }
       }
-      // Tech Gadgets (Boosted alongside Winterwear per user request, capped at 2 of last 6):
+      // Tech Gadgets (Boosted alongside Winterwear & Footwear per user request, capped at 2 of last 6):
       if (dMacro === 'tech_gadgets') {
-        score += techInLast6 < 2 ? 80 : -25;
+        score += techInLast6 < 2 ? 85 : -25;
         if (d.dealPrice > 2500) score -= 20;
       }
 
